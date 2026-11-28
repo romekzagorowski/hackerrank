@@ -118,14 +118,14 @@ void print_attrs(
     }
 }
 
-void process_tags(
-    const std::vector<std::string>& tags, 
+void process_tag_lines(
+    const std::vector<std::string>& tag_lines, 
     std::map<std::string, std::string>& attrs
 )
 {
     std::stack<std::string> stack;
 
-    for(auto& line : tags)
+    for(auto& line : tag_lines)
     {
         //if(line.compare(0, 2, "</") == 0)
         //if(line.starts_with("</"))
@@ -160,12 +160,12 @@ void process_tags(
     }
 }
 
-void process_queries(
-    const std::vector<std::string>& queries, 
+void process_query_lines(
+    const std::vector<std::string>& query_lines, 
     const std::map<std::string, std::string>& attrs
 )
 {
-    for(auto& query : queries) {
+    for(auto& query : query_lines) {
         if(auto f = attrs.find(query); f == attrs.end())
             std::cout << "Not Found!" << '\n';
         else
@@ -183,9 +183,9 @@ void do_work(
 
     std::map<std::string, std::string> attrs;
 
-    process_tags(tags, attrs);
+    process_tag_lines(tags, attrs);
     //print_attrs(attrs);
-    process_queries(queries, attrs);
+    process_query_lines(queries, attrs);
 }
 
 int main(int argc, char* argv[])
