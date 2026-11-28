@@ -1,0 +1,6 @@
+2 3
+<tag1 name = "name" email = "someone@somewhere.com">
+</tag1>
+tag1~name
+tag1~email
+tag1~phone

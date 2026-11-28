@@ -1,3 +1,4 @@
+#include <utility>
 #include <stack>
 #include <iostream>
 #include <cstdlib>
@@ -6,6 +7,28 @@
 #include <sstream>
 #include <vector>
 #include <map>
+
+namespace abc {
+    bool starts_with(
+        const std::string& s,
+        const std::string& w
+    )
+    {
+        return s.compare(0, w.size(), w) == 0;
+    }
+
+    bool ends_with(
+        const std::string& s,
+        const std::string& w
+    )
+    {
+        return 
+            s.size() >= w.size() 
+            and
+            s.compare(s.size() - w.size(), w.size(), w) == 0
+            ;
+    }
+}
 
 void parse_N_Q(const std::string& line, int& N, int& Q)
 {
@@ -50,7 +73,7 @@ void read_input(
 }
 
 void split_line(
-    const std::string line,
+    const std::string& line,
     std::vector<std::string>& parts
 )
 {
@@ -72,11 +95,14 @@ void parse_opening_tag_line(
 
     split_line(line, parts);
 
-    tag_name = parts[0].substr(1);
-
     if(parts.size() == 1) {
+        // <tag1> remove leading and ending angle brackets
+        tag_name = parts[0].substr(1, parts[0].size() - 2);
         return;
     }
+
+    // <tag1 attr = "xxx"> remove only leading bracket
+    tag_name = parts[0].substr(1);
 
     for(std::size_t i = 1; i < parts.size(); i += 3) {
         tag_attrs[parts[i + 0]] = parts[i + 2];
@@ -101,7 +127,9 @@ void process_tags(
 
     for(auto& line : tags)
     {
-        if(line.starts_with("</"))
+        //if(line.compare(0, 2, "</") == 0)
+        //if(line.starts_with("</"))
+        if(abc::starts_with(line, "</"))
         {
             stack.pop();
             continue;
@@ -124,7 +152,7 @@ void process_tags(
         for(auto& [attr_name, attr_value] : tag_attrs)
         {
             auto attr_path = tag_path + "~" + attr_name;
-            attrs[attr_path] = attr_value.ends_with(">") ?
+            attrs[attr_path] = abc::ends_with(attr_value, ">") ?
                 attr_value.substr(1, attr_value.size() - 3) :
                 attr_value.substr(1, attr_value.size() - 2)
             ;
@@ -138,10 +166,10 @@ void process_queries(
 )
 {
     for(auto& query : queries) {
-        if(attrs.contains(query))
-            std::cout << attrs.at(query) << '\n';
-        else
+        if(auto f = attrs.find(query); f == attrs.end())
             std::cout << "Not Found!" << '\n';
+        else
+            std::cout << f->second << '\n';
     }
 }
 
