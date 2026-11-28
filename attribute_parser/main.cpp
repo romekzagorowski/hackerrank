@@ -1,3 +1,5 @@
+#include <format>
+#include <string_view>
 #include <utility>
 #include <stack>
 #include <iostream>
@@ -7,28 +9,6 @@
 #include <sstream>
 #include <vector>
 #include <map>
-
-namespace abc {
-    bool starts_with(
-        const std::string& s,
-        const std::string& w
-    )
-    {
-        return s.compare(0, w.size(), w) == 0;
-    }
-
-    bool ends_with(
-        const std::string& s,
-        const std::string& w
-    )
-    {
-        return 
-            s.size() >= w.size() 
-            and
-            s.compare(s.size() - w.size(), w.size(), w) == 0
-            ;
-    }
-}
 
 void parse_N_Q(const std::string& line, int& N, int& Q)
 {
@@ -72,37 +52,40 @@ void read_input(
     read_lines(is, Q, queries);
 }
 
-void split_line(
-    const std::string& line,
-    std::vector<std::string>& parts
+std::vector<std::string_view> 
+split_line(
+    std::string_view text
 )
 {
-    std::stringstream ss{ line };
+    std::vector<std::string_view> words;
 
-    std::string part;
+    auto start = text.find_first_not_of(' ');
 
-    while(ss >> part)
-        parts.push_back(std::move(part));
+    while (start != std::string_view::npos) {
+        auto end = text.find(' ', start);
+        if (end == std::string_view::npos) {
+            words.push_back(text.substr(start));
+            break;
+        }
+
+        words.push_back(text.substr(start, end - start));
+        start = text.find_first_not_of(' ', end);
+    }
+
+    return words;
 }
 
 void parse_opening_tag_line(
-    const std::string& line,
-    std::string& tag_name,
-    std::map<std::string, std::string>& tag_attrs
+    const std::string_view line,
+    std::string_view& tag_name,
+    std::map<std::string_view, std::string_view>& tag_attrs
 )
 {
-    std::vector<std::string> parts;
+    std::vector<std::string_view> parts = split_line(line);
 
-    split_line(line, parts);
-
-    if(parts.size() == 1) {
-        // <tag1> remove leading and ending angle brackets
-        tag_name = parts[0].substr(1, parts[0].size() - 2);
-        return;
-    }
-
-    // <tag1 attr = "xxx"> remove only leading bracket
-    tag_name = parts[0].substr(1);
+    tag_name = parts[0]; // leading and ending angle brackets already removed
+        
+    if(parts.size() == 1) return; // no attributes only tag name
 
     for(std::size_t i = 1; i < parts.size(); i += 3) {
         tag_attrs[parts[i + 0]] = parts[i + 2];
@@ -110,7 +93,7 @@ void parse_opening_tag_line(
 }
 
 void print_attrs(
-    const std::map<std::string, std::string>& attrs
+    const std::map<std::string, std::string_view>& attrs
 )
 {
     for(auto& [key, value] : attrs) {
@@ -120,49 +103,55 @@ void print_attrs(
 
 void process_tag_lines(
     const std::vector<std::string>& tag_lines, 
-    std::map<std::string, std::string>& attrs
+    std::map<std::string, std::string_view>& attrs
 )
 {
     std::stack<std::string> stack;
 
-    for(auto& line : tag_lines)
-    {
-        //if(line.compare(0, 2, "</") == 0)
-        //if(line.starts_with("</"))
-        if(abc::starts_with(line, "</"))
-        {
+    for(auto& line : tag_lines) {
+        std::string_view line_sv{ line };
+
+        if(line_sv.starts_with("</")) {
+            // it is a closing tag </tag1>
             stack.pop();
             continue;
         }
 
-        std::string tag_name;
-        std::map<std::string, std::string> tag_attrs;
+        // it is an opening tag <tag1>
 
-        parse_opening_tag_line(line, tag_name, tag_attrs);
+        line_sv.remove_prefix(1);
+        line_sv.remove_suffix(1);
+
+        // now is not <tag1> but just tag1
+
+        std::string_view tag_name;
+        std::map<std::string_view, std::string_view> tag_attrs;
+
+        parse_opening_tag_line(line_sv, tag_name, tag_attrs);
 
         std::string tag_path;
 
         if(stack.empty())
             tag_path = tag_name;
         else
-            tag_path = stack.top() + "." + tag_name;
+            tag_path = std::format("{}.{}", stack.top(), tag_name);
+
+        for(auto [attr_name, attr_value] : tag_attrs) {
+            auto attr_path = std::format("{}~{}", tag_path, attr_name);
+            
+            attr_value.remove_prefix(1);
+            attr_value.remove_suffix(1);
+
+            attrs[attr_path] = attr_value;
+        }
 
         stack.push(tag_path);
-
-        for(auto& [attr_name, attr_value] : tag_attrs)
-        {
-            auto attr_path = tag_path + "~" + attr_name;
-            attrs[attr_path] = abc::ends_with(attr_value, ">") ?
-                attr_value.substr(1, attr_value.size() - 3) :
-                attr_value.substr(1, attr_value.size() - 2)
-            ;
-        }
     }
 }
 
 void process_query_lines(
     const std::vector<std::string>& query_lines, 
-    const std::map<std::string, std::string>& attrs
+    const std::map<std::string, std::string_view>& attrs
 )
 {
     for(auto& query : query_lines) {
@@ -177,15 +166,16 @@ void do_work(
     std::istream& is
 )
 {
-    std::vector<std::string> tags, queries;
+    std::vector<std::string> tag_lines;
+    std::vector<std::string> query_lines;
 
-    read_input(is, tags, queries);
+    read_input(is, tag_lines, query_lines);
 
-    std::map<std::string, std::string> attrs;
+    std::map<std::string, std::string_view> attrs;
 
-    process_tag_lines(tags, attrs);
-    //print_attrs(attrs);
-    process_query_lines(queries, attrs);
+    process_tag_lines(tag_lines, attrs);
+    print_attrs(attrs);
+    process_query_lines(query_lines, attrs);
 }
 
 int main(int argc, char* argv[])
