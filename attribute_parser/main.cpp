@@ -174,7 +174,7 @@ void do_work(
     std::map<std::string, std::string_view> attrs;
 
     process_tag_lines(tag_lines, attrs);
-    print_attrs(attrs);
+    //print_attrs(attrs);
     process_query_lines(query_lines, attrs);
 }
 
